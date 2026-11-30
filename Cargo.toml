@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["crates/privacy-core", "crates/privacy-windows", "crates/privacy-cli", "crates/privacy-gui"]
+
+[workspace.package]
+version = "0.3.0-rc.1"
+license = "MIT"

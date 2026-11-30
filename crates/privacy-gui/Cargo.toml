@@ -1,0 +1,17 @@
+[package]
+name = "privacy-gui"
+version.workspace = true
+license.workspace = true
+edition = "2021"
+
+[dependencies]
+gpui = { package = "gpui-ce", version = "=0.3.0" }
+gpui_platform = { package = "gpui_ce_platform", version = "=0.3.0" }
+privacy-core = { path = "../privacy-core" }
+privacy-windows = { path = "../privacy-windows" }
+time = { version = "0.3", features = ["formatting"] }
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows-version = "0.100"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

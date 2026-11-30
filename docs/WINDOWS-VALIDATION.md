@@ -1,32 +1,16 @@
-# Windows validation before release
+# Windows validation
 
-Use a disposable, snapshotted, currently supported Windows 11 Pro VM. Obtain
-explicit approval before changing that machine. This checklist has not been
-executed as part of the Linux implementation pass.
+The Rust preview has not yet been validated for native registry writes or policy propagation. Use disposable, snapshotted Windows 10 and Windows 11 VMs with explicit authorization. Record the edition, build, app version, selected policies, observed behavior and remaining limitations. Do not publish machine identifiers or backup files.
 
-1. As a standard user run `list`, default audit and selected enforce preview.
-   Confirm no file/registry/service changes and no elevation prompt.
-2. Capture original catalog values and types independently with Registry Editor.
-   Exercise absent values and explicit DWORD zero. Do not use production settings.
-3. In an elevated terminal preview one selected policy, cancel its prompt, and
-   confirm no changes. Verify redirected stdin cannot confirm.
-4. Apply one policy with a new backup in an admin-controlled local directory.
-   Independently verify backup contents and exact registry value. Confirm the
-   other six catalog values and all security/service settings are unchanged.
-5. Re-run selected enforcement: expect no writes or new backup. Preview restore,
-   then restore. Verify original presence/type/value; repeat restore safely.
-6. Test an unwritable backup folder, an existing backup filename and invalid JSON:
-   all must stop before registry writes. Test unsupported registry types.
-7. Simulate an interrupted apply in the test harness (not by corrupting the VM).
-   Review partial recovery tests. In the VM change one test value independently;
-   restore must report a conflict rather than overwrite it.
-8. With explicit permission test each high-impact policy separately. Restart apps;
-   verify camera, microphone, location and speech behavior and reversal. Document
-   per-app exceptions, desktop-app limits and policy refresh/sign-out needs.
-9. Verify Windows Update, Defender, event logging, authentication and connectivity
-   remain functional. Do not infer this solely from registry-value assertions.
-10. Test read-only rejection on Home, Windows Server and unsupported systems;
-    test the exact Windows editions/builds planned for release.
+1. As a standard user, open the desktop app and run `privacy-enforcer.exe list`, `audit`, and a selected `enforce` preview. Confirm no files or registry values change and no elevation prompt appears.
+2. Record the selected registry values and types independently. Include an absent value, an explicit DWORD zero and an unexpected non-DWORD value.
+3. In an administrator session, preview a policy and cancel. Confirm no change. For the CLI, confirm redirected input cannot approve a write.
+4. Apply one selected policy with a new backup in a private local directory. Verify the backup, desired DWORD, read-back and unchanged unrelated settings independently.
+5. Repeat the same apply and confirm no new write or backup. Preview and restore the backup; verify the original presence, type and value. Repeat the restore.
+6. Check an unwritable backup folder, an existing filename, malformed or oversized backup and unsupported registry type. Each must stop before the first write.
+7. Exercise partial recovery and an independently changed value. Restore must report a conflict instead of automatically overwriting it. Do not simulate failures on a production machine.
+8. Validate each high-impact policy separately, including camera, microphone, location, speech, app access and background activity. Check app exceptions, desktop apps, policy refresh and restart behavior.
+9. Verify Windows Update, Defender, event logging, authentication and connectivity remain functional.
+10. Check the custom window frame, resizing, maximize, restore and high-contrast fallback on both Windows versions. Confirm unsupported editions and builds are rejected without writes.
 
-Record OS edition/build, app versions, selected IDs, expected/actual behavior and
-remaining limitations. Never publish machine identifiers or private backup files.
+Policy status reports the stored registry value, not effective enforcement. A successful check on one edition does not establish behavior on another.

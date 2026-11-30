@@ -1,22 +1,14 @@
-# Visual Studio and dotnet
+.fate/
 .vs/
+.idea/
 *.user
 *.suo
-
-# Build outputs
-**/bin/
-**/obj/
-
-# NuGet
 *.nupkg
 .nuget/
-
-# Logs
 *.log
-
-# Rider/JetBrains
-.idea/
-
-# OS artifacts
 Thumbs.db
 .DS_Store
+**/bin/
+**/obj/
+**/target/
+/crates/*/Cargo.lock
