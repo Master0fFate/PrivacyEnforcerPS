@@ -35,8 +35,12 @@ fn require_admin() -> Result<(), Error> {
 
 actions!(privacy, [Next, Previous, Activate]);
 
-mod review;
-use review::{reading, value, Filter as PolicyFilter, Summary};
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PolicyFilter {
+    All,
+    Windows,
+    Apps,
+}
 
 struct PrivacyApp {
     selected: Vec<bool>,
@@ -54,18 +58,18 @@ struct PrivacyApp {
 
 impl PrivacyApp {
     fn new(cx: &mut Context<Self>, blur: bool) -> Self {
-        let focus = (0..POLICIES.len() + 11)
+        let focus = (0..POLICIES.len() + 10)
             .map(|i| {
                 let order = if i >= POLICIES.len() + 7 {
                     i - POLICIES.len() - 7
                 } else if i == 0 {
-                    4
+                    3
                 } else if i == 1 {
-                    POLICIES.len() + 5
+                    POLICIES.len() + 4
                 } else if i < POLICIES.len() + 2 {
-                    i + 3
+                    i + 2
                 } else {
-                    i + 4
+                    i + 3
                 };
                 cx.focus_handle().tab_stop(true).tab_index(order as isize)
             })
@@ -384,25 +388,36 @@ fn title(id: &str) -> String {
     }
 }
 
+fn state(finding: Option<&AuditFinding>) -> String {
+    match finding {
+        Some(finding) => match finding.state {
+            AuditState::Configured => "Value set".into(),
+            AuditState::DifferentOrNotConfigured => "Different or absent".into(),
+            AuditState::Unknown => format!(
+                "Unknown: {}",
+                finding.error.as_deref().unwrap_or("read failed")
+            ),
+        },
+        None => "Not audited".into(),
+    }
+}
+
+fn value(finding: &AuditFinding) -> String {
+    match &finding.current {
+        Some(value) if value.exists => value.value.to_string(),
+        Some(_) => "absent".into(),
+        None => "unknown".into(),
+    }
+}
+
 impl Render for PrivacyApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let count = self.selected.iter().filter(|selected| **selected).count();
-        let summary = Summary::from_states(self.findings.iter().map(|f| f.state));
-        let mut audit_strip = div().w_full().flex().gap(px(2.)).h(px(6.)).flex_shrink_0();
-        for finding in &self.findings {
-            let color = match finding.state {
-                AuditState::Configured => 0x8ddbbf,
-                AuditState::DifferentOrNotConfigured => 0x607172,
-                AuditState::Unknown => 0xf3b786,
-            };
-            audit_strip = audit_strip.child(div().flex_1().h_full().rounded_sm().bg(rgb(color)));
-        }
         let mut navigation = div().flex().items_center().gap_1();
         for (index, (filter, label)) in [
             (PolicyFilter::All, "All policies"),
             (PolicyFilter::Windows, "Windows"),
             (PolicyFilter::Apps, "App access"),
-            (PolicyFilter::Selected, "Selected"),
         ]
         .into_iter()
         .enumerate()
@@ -418,16 +433,11 @@ impl Render for PrivacyApp {
                     .py_2()
                     .text_sm()
                     .bg(if self.filter == filter {
-                        rgb(0x22483f)
+                        rgb(0x353535)
                     } else {
                         gpui::rgba(0x00000000)
                     })
-                    .text_color(if self.filter == filter {
-                        rgb(0x9fe5ce)
-                    } else {
-                        rgb(0xc1cdca)
-                    })
-                    .hover(|style| style.bg(rgb(0x2a3b38)))
+                    .hover(|style| style.bg(rgb(0x303030)))
                     .focus_visible(|style| style.bg(rgb(0x50585e)))
                     .cursor_pointer()
                     .child(label)
@@ -445,26 +455,23 @@ impl Render for PrivacyApp {
         }
         let mut list = div().flex().flex_col().gap_1();
         for (index, policy) in POLICIES.iter().enumerate() {
-            let selected = self.selected[index];
-            if !self.filter.matches(policy.id, selected) {
+            let is_app = policy.id.starts_with("app-");
+            if (self.filter == PolicyFilter::Windows && is_app)
+                || (self.filter == PolicyFilter::Apps && !is_app)
+            {
                 continue;
             }
-            // A full audit returns results in catalog order. Don't show a different policy's value.
-            let finding = self.findings.get(index).filter(|f| f.id == policy.id);
-            let status = reading(finding, policy.desired);
-            let ink = match finding.map(|f| f.state) {
-                Some(AuditState::Configured) => 0x8ddbbf,
-                Some(AuditState::Unknown) => 0xf3b786,
-                _ => 0xb6c4c0,
-            };
+            let selected = self.selected[index];
+            let finding = self.findings.iter().find(|finding| finding.id == policy.id);
             list = list.child(
                 div()
                     .id(("policy", index))
                     .role(Role::Button)
                     .aria_label(format!(
-                        "{}: {status}, {}. {}",
+                        "{}: {}, {}. {}",
                         title(policy.id),
                         if selected { "selected" } else { "not selected" },
+                        state(finding),
                         policy.impact
                     ))
                     .aria_toggled(if selected {
@@ -477,11 +484,11 @@ impl Render for PrivacyApp {
                     .border_color(gpui::transparent_black())
                     .focus_visible(|style| style.border_color(rgb(0x8fa8c0)))
                     .rounded_lg()
-                    .bg(rgb(if selected { 0x1d3731 } else { 0x1c2223 }))
+                    .bg(gpui::rgba(0x080a0c50))
                     .px_3()
                     .py_3()
                     .cursor_pointer()
-                    .hover(move |style| style.bg(rgb(if selected { 0x25443d } else { 0x262f30 })))
+                    .hover(|style| style.bg(gpui::rgba(0x35383b88)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.toggle(index);
                         cx.notify();
@@ -495,16 +502,16 @@ impl Render for PrivacyApp {
                     .items_start()
                     .child(
                         div()
-                            .w(px(72.))
+                            .w(px(76.))
                             .flex_shrink_0()
                             .py_2()
                             .rounded_md()
                             .text_sm()
                             .text_center()
                             .bg(if selected {
-                                rgb(0x91e5c4)
+                                rgb(0xe1e3e4)
                             } else {
-                                rgb(0x303a3b)
+                                rgb(0x383a3b)
                             })
                             .text_color(if selected {
                                 rgb(0x161819)
@@ -536,14 +543,14 @@ impl Render for PrivacyApp {
                                     .text_color(rgb(0xc0c2c3))
                                     .child(policy.impact),
                             )
-                            .child(div().text_sm().text_color(rgb(ink)).child(status)),
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(rgb(0x858585))
+                                    .child(state(finding)),
+                            ),
                     ),
             );
-        }
-        if self.filter == PolicyFilter::Selected && count == 0 {
-            list = list.child(div().p_4().text_color(rgb(0xb6c4c0)).child(
-                "No selection yet. Choose a policy in All policies, Windows or App access.",
-            ));
         }
         let mut detail = div()
             .w_full()
@@ -621,34 +628,18 @@ impl Render for PrivacyApp {
             detail = detail.child(div().text_sm().text_color(rgb(0xa7a7a7)).child("Machine-wide. Management policies and app exceptions can override these values."))
                 .child(div().text_sm().text_color(rgb(0xa7a7a7)).child("Admin and a new backup in a private local folder required. Permissions aren't changed."));
         } else {
-            detail = detail.child(div().text_lg().child(format!("{count} selected")))
-                .child(div().text_sm().text_color(rgb(0xb6c4c0)).child(if count == 0 {
-                    "Select policies to compare the values Windows stores with the proposed settings."
-                } else {
-                    "Preview reads the selected values again. Nothing is written during preview."
-                }));
-            for (p, selected) in POLICIES.iter().zip(&self.selected) {
-                if *selected {
-                    detail = detail.child(
-                        div()
-                            .text_sm()
-                            .border_b_1()
-                            .border_color(rgb(0x34413f))
-                            .pb_2()
-                            .child(title(p.id)),
-                    );
-                }
-            }
-            detail = detail.child(div().text_sm().text_color(rgb(0xb6c4c0)).child(
-                "Changes require administrator access and a new backup. Only restore files you trust."
-            ));
+            detail = detail.child(div().text_lg().child(if count == 0 {
+                "Select policies"
+            } else {
+                "Ready to preview"
+            }));
         }
         div()
             .size_full()
             .bg(if self.blur {
-                gpui::rgba(0x111617f5)
+                gpui::rgba(0x17191be8)
             } else {
-                gpui::rgba(0x111617ff)
+                gpui::rgba(0x17191bff)
             })
             .text_color(rgb(0xf0f0f0))
             .font_family("Montserrat")
@@ -676,7 +667,7 @@ impl Render for PrivacyApp {
                             .py_2()
                             .text_sm()
                             .text_color(rgb(0xbfc2c3))
-                            .child("Privacy Enforcer"),
+                            .child("PRIVACY ENFORCER"),
                     )
                     .child(navigation)
                     .child(
@@ -777,7 +768,7 @@ impl Render for PrivacyApp {
                     .items_end()
                     .justify_between()
                     .gap_4()
-                    .child(div().text_2xl().child("Policy audit"))
+                    .child(div().text_2xl().child("Privacy policies"))
                     .child(
                         div()
                             .id("audit")
@@ -791,11 +782,7 @@ impl Render for PrivacyApp {
                             .py_2()
                             .hover(|style| style.bg(rgb(0x292929)))
                             .cursor_pointer()
-                            .child(if self.busy {
-                                "Working…"
-                            } else {
-                                "Refresh audit"
-                            })
+                            .child("Refresh audit")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.audit(cx);
                                 cx.notify();
@@ -822,7 +809,7 @@ impl Render for PrivacyApp {
                     .flex_1()
                     .min_h_0()
                     .flex()
-                    .gap_4()
+                    .gap_8()
                     .child(
                         div()
                             .flex_1()
@@ -834,9 +821,8 @@ impl Render for PrivacyApp {
                                 div()
                                     .text_sm()
                                     .text_color(rgb(0xb0b3b4))
-                                    .child(summary.describe()),
+                                    .child(format!("{count} selected")),
                             )
-                            .when(!self.findings.is_empty(), |col| col.child(audit_strip))
                             .child(
                                 div()
                                     .id("policy-scroll")
@@ -849,22 +835,12 @@ impl Render for PrivacyApp {
                     )
                     .child(
                         div()
-                            .w(px(304.))
-                            .bg(rgb(0x1c2424))
-                            .rounded_lg()
-                            .p_4()
+                            .w(px(300.))
                             .min_w(px(260.))
                             .flex()
                             .flex_col()
                             .gap_4()
-                            .child(div().text_sm().text_color(rgb(0x91e5c4)).child(
-                                match &self.pending {
-                                    Some(Pending::Restore(_, _)) => "Recovery preview",
-                                    Some(Pending::Apply(_)) => "Change preview",
-                                    None if self.preview.is_some() => "Change preview",
-                                    None => "Selection review",
-                                },
-                            ))
+                            .child(div().text_sm().text_color(rgb(0x858585)).child("PREVIEW"))
                             .child(
                                 div()
                                     .id("preview-scroll")
@@ -885,17 +861,11 @@ impl Render for PrivacyApp {
                                     .rounded_lg()
                                     .px_4()
                                     .py_3()
-                                    .bg(rgb(if count > 0 { 0x91e5c4 } else { 0x303a3b }))
-                                    .text_color(rgb(if count > 0 { 0x11251e } else { 0xc5d2cd }))
+                                    .bg(rgb(0x353535))
+                                    .text_color(rgb(0xf0f0f0))
                                     .cursor_pointer()
-                                    .hover(move |style| {
-                                        style.bg(rgb(if count > 0 { 0xabf0d7 } else { 0x404f50 }))
-                                    })
-                                    .child(if self.preview.is_some() {
-                                        "Update preview"
-                                    } else {
-                                        "Preview selection"
-                                    })
+                                    .hover(|style| style.bg(rgb(0x454545)))
+                                    .child("Preview selection")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.preview();
                                         cx.notify();
@@ -941,10 +911,9 @@ impl Render for PrivacyApp {
                                         .rounded_lg()
                                         .px_4()
                                         .py_2()
-                                        .bg(rgb(0xf6c48f))
-                                        .text_color(rgb(0x291e11))
+                                        .bg(rgb(0x404040))
                                         .cursor_pointer()
-                                        .hover(|style| style.bg(rgb(0xffdbac)))
+                                        .hover(|style| style.bg(rgb(0x505050)))
                                         .child(match &self.pending {
                                             Some(Pending::Restore(_, _)) => "Confirm restore",
                                             _ => "Confirm apply",
@@ -978,7 +947,7 @@ fn main() {
                 KeyBinding::new("enter", Activate, Some("Privacy")),
                 KeyBinding::new("space", Activate, Some("Privacy")),
             ]);
-            let bounds = Bounds::centered(None, size(px(1104.), px(756.)), cx);
+            let bounds = Bounds::centered(None, size(px(1040.), px(740.)), cx);
             cx.open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -1010,4 +979,46 @@ fn main() {
             .unwrap();
             cx.activate(true);
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use privacy_core::PolicyValue;
+
+    fn sample() -> AuditFinding {
+        AuditFinding {
+            id: "example",
+            current: None,
+            desired: 0,
+            state: AuditState::Unknown,
+            impact: "",
+            error: None,
+        }
+    }
+
+    #[test]
+    fn a_missing_reading_is_distinct_from_a_failed_read() {
+        let mut finding = sample();
+        assert_eq!(state(None), "Not audited");
+        assert_eq!(value(&finding), "unknown");
+        finding.error = Some("access denied".into());
+        assert_eq!(state(Some(&finding)), "Unknown: access denied");
+    }
+
+    #[test]
+    fn preview_distinguishes_absence_from_zero() {
+        let mut finding = sample();
+        finding.current = Some(PolicyValue {
+            exists: false,
+            value: 0,
+        });
+        finding.state = AuditState::DifferentOrNotConfigured;
+        assert_eq!(value(&finding), "absent");
+        assert_eq!(state(Some(&finding)), "Different or absent");
+        finding.current.as_mut().unwrap().exists = true;
+        finding.state = AuditState::Configured;
+        assert_eq!(value(&finding), "0");
+        assert_eq!(state(Some(&finding)), "Value set");
+    }
 }

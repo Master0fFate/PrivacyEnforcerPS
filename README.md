@@ -6,11 +6,9 @@ A Windows privacy tool for reviewing and managing selected system policies. The 
 
 > **Preview software:** Native policy writes and restoration have not yet been validated in disposable Windows 10 and Windows 11 VMs. Do not rely on this release for production or managed devices.
 
-![Privacy Enforcer showing the audit and selection review with simulated values](docs/policy-audit.png)
+![Privacy Enforcer with the Windows and app access filters and a preview pane](docs/policy-audit.png)
 
-*Interface example with simulated registry values.* Each segment represents a policy in catalog order. The totals cover the full audit, including policies hidden by a filter. Matching, different or absent, and unreadable values are counted separately.
-
-Use **Selected** to review choices across Windows and app access. **Preview selection** reads the values again. Changing the selection invalidates the preview. If every selected value already matches, there is nothing to apply.
+*Example with simulated registry values.* Choose policies in **Windows** or **App access** and open **Preview selection** to review them together. A new audit or a change to the selection clears the previous preview. If all selected values already match, the app skips confirmation.
 
 ## What it does
 
