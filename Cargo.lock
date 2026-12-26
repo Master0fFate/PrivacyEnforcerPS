@@ -4462,7 +4462,7 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
 name = "privacy-core"
-version = "0.3.0-rc.1"
+version = "0.3.0-rc.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -4471,7 +4471,7 @@ dependencies = [
 
 [[package]]
 name = "privacy-enforcer"
-version = "0.3.0-rc.1"
+version = "0.3.0-rc.2"
 dependencies = [
  "privacy-core",
  "privacy-windows",
@@ -4481,7 +4481,7 @@ dependencies = [
 
 [[package]]
 name = "privacy-gui"
-version = "0.3.0-rc.1"
+version = "0.3.0-rc.2"
 dependencies = [
  "gpui-ce",
  "gpui_ce_platform",
@@ -4495,7 +4495,7 @@ dependencies = [
 
 [[package]]
 name = "privacy-windows"
-version = "0.3.0-rc.1"
+version = "0.3.0-rc.2"
 dependencies = [
  "privacy-core",
  "windows-sys 0.61.2",

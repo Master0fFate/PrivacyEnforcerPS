@@ -6,6 +6,12 @@ A Windows privacy tool for reviewing and managing selected system policies. The 
 
 > **Preview software:** Native policy writes and restoration have not yet been validated in disposable Windows 10 and Windows 11 VMs. Do not rely on this release for production or managed devices.
 
+![Privacy Enforcer showing the audit and selection review with simulated values](docs/policy-audit.png)
+
+*Interface example with simulated registry values.* Each segment represents a policy in catalog order. The totals cover the full audit, including policies hidden by a filter. Matching, different or absent, and unreadable values are counted separately.
+
+Use **Selected** to review choices across Windows and app access. **Preview selection** reads the values again. Changing the selection invalidates the preview. If every selected value already matches, there is nothing to apply.
+
 ## What it does
 
 Privacy Enforcer audits 29 opt-in registry policies, including app access to the camera, microphone, location and other data; clipboard history and synchronization; and Windows diagnostic data. Select individual policies to review their current and requested values before applying them.
@@ -51,12 +57,12 @@ The Rust app can restore version 1 backups from the previous .NET release. Backu
 Install Rust 1.95 or newer, the Windows MSVC toolchain, Visual Studio C++ build tools and the Windows SDK. From the repository root:
 
 ```powershell
-cargo gc build --workspace --locked
-cargo gc run -p privacy-gui
-cargo gc run -p privacy-enforcer -- list
+cargo build --workspace --locked
+cargo run -p privacy-gui
+cargo run -p privacy-enforcer -- list
 ```
 
-If `cargo-gc` is unavailable, use the equivalent `cargo build` and `cargo run` commands. GPUI Community Edition is pinned in `Cargo.lock`. The bundled Montserrat font is distributed under its [SIL Open Font License](crates/privacy-gui/assets/OFL.txt).
+GPUI Community Edition is pinned in `Cargo.lock`. The bundled Montserrat font is distributed under its [SIL Open Font License](crates/privacy-gui/assets/OFL.txt).
 
 ## Scope
 
